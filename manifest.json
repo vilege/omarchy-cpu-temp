@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "vilege.cpu-temp",
+  "name": "CPU Temperature",
+  "version": "1.0.0",
+  "author": "vilege",
+  "license": "MIT",
+  "description": "CPU temperature next to the workspaces. Hover for a history graph, click for all core temperatures.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "CPU Temperature",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "left"
+  }
+}
