@@ -225,17 +225,22 @@ Panel {
             var padR = 8, padT = 16, padB = 6   // padT leaves room for the top label above its line
 
             // value range
-            // Sliding window instead of a stretching axis: the span stays fixed
-            // (3 steps of 10°, 4 if the recent lows still fit). The window follows
-            // the highest value, so at 90° the top of the axis is 90 and the bottom
-            // moves up with it (60). Values below the window are cut off at the bottom.
+            // Sliding axis window that follows the data: the top is the highest value
+            // in the history (rounded up to a step), the bottom the lowest (rounded
+            // down), at least 3 steps tall. At 90° the top is 90 and the bottom moves
+            // up with it; when lows are in the history they stay visible too. Steps
+            // are 10°, or 20° if the range would need more than 6 of them.
             var dMin = n > 0 ? Math.min.apply(null, h) : 40
             var dMax = n > 0 ? Math.max.apply(null, h) : 50
             var step = 10
-            var hi = Math.max(Math.ceil(dMax / step) * step, 30 + 3 * step)
-            var span = 3 * step
-            var lo = hi - span
-            if (dMin < lo) { span = 4 * step; lo = hi - span }
+            var lo = Math.max(0, Math.floor((dMin - 3) / step) * step)
+            var hi = Math.max(Math.ceil(dMax / step) * step, lo + 3 * step)
+            if ((hi - lo) / step > 6) {
+              step = 20
+              lo = Math.max(0, Math.floor((dMin - 3) / step) * step)
+              hi = Math.max(Math.ceil(dMax / step) * step, lo + 3 * step)
+            }
+            var span = hi - lo
             var steps = span / step
             var plotH = H - padT - padB
             var yOf = function(v) { return padT + plotH - (v - lo) / (hi - lo) * plotH }
@@ -298,15 +303,31 @@ Panel {
             ctx.stroke()
             dash(false)
 
-            // smooth curve
+            // smooth curve (monotone cubic: passes through every sample, no overshoot)
+            var dd = [], mm = []
+            for (var q = 0; q < n - 1; q++) dd.push((ys[q + 1] - ys[q]) / (xs[q + 1] - xs[q]))
+            mm.push(dd[0])
+            for (var q2 = 1; q2 < n - 1; q2++)
+              mm.push(dd[q2 - 1] * dd[q2] <= 0 ? 0 : (dd[q2 - 1] + dd[q2]) / 2)
+            mm.push(dd[n - 2])
+            for (var q3 = 0; q3 < n - 1; q3++) {
+              if (dd[q3] === 0) { mm[q3] = 0; mm[q3 + 1] = 0; continue }
+              var ra = mm[q3] / dd[q3], rb = mm[q3 + 1] / dd[q3]
+              var rs = ra * ra + rb * rb
+              if (rs > 9) {
+                var rt = 3 / Math.sqrt(rs)
+                mm[q3] = rt * ra * dd[q3]
+                mm[q3 + 1] = rt * rb * dd[q3]
+              }
+            }
             var trace = function() {
               ctx.moveTo(xs[0], ys[0])
-              for (var j = 1; j < n; j++) {
-                var xc = (xs[j - 1] + xs[j]) / 2
-                var yc = (ys[j - 1] + ys[j]) / 2
-                ctx.quadraticCurveTo(xs[j - 1], ys[j - 1], xc, yc)
+              for (var j = 0; j < n - 1; j++) {
+                var dx = (xs[j + 1] - xs[j]) / 3
+                ctx.bezierCurveTo(xs[j] + dx, ys[j] + mm[j] * dx,
+                                  xs[j + 1] - dx, ys[j + 1] - mm[j + 1] * dx,
+                                  xs[j + 1], ys[j + 1])
               }
-              ctx.lineTo(xs[n - 1], ys[n - 1])
             }
 
             var c = root.tempColor
