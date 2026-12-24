@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
-# Prints one "label|millidegrees" line per CPU temperature sensor.
+# Prints one "label|millidegrees" line per CPU temperature sensor,
+# plus "@fan|rpm" lines for fans.
 # Intel: coretemp (Package + Cores), AMD: k10temp/zenpower. Fallback: thermal zones.
+# Fan speeds (e.g. ThinkPad: thinkpad_acpi), one "@fan|rpm" line per fan
+for f in /sys/class/hwmon/hwmon*/fan*_input; do
+  [ -r "$f" ] || continue
+  val=$(cat "$f" 2>/dev/null) || continue
+  printf '@fan|%s\n' "$val"
+done
+
 for d in /sys/class/hwmon/hwmon*; do
   name=$(cat "$d/name" 2>/dev/null)
   case "$name" in

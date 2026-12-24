@@ -32,12 +32,17 @@ Panel {
   readonly property color tempColor: Util.tempColor(cur, fg, urgent, warnC, critC)
   readonly property bool hasTemp: !isNaN(cur)
 
+  readonly property string fanText: {
+    if (!tempSource || isNaN(tempSource.fanRpm)) return "n/a"
+    return tempSource.fanRpm <= 0 ? "Off" : String(Math.round(tempSource.fanRpm))
+  }
+
   function r0(x) { return isNaN(x) ? "--" : Math.round(x) }
   function r1(x) { return isNaN(x) ? "--" : Math.round(x * 10) / 10 }
   function col(t) { return Util.tempColor(t, fg, urgent, warnC, critC) }
 
   readonly property var statsTop: tempSource ? [
-    { label: "CURRENT", value: r0(cur) + " °C", color: tempColor },
+    { label: "FAN RPM", value: fanText, color: fg },
     { label: "MIN",     value: r0(tempSource.minTemp) + " °C", color: fg },
     { label: "AVG",      value: r0(tempSource.avgTemp) + " °C", color: fg },
     { label: "MAX",     value: r0(tempSource.maxTemp) + " °C", color: col(tempSource.maxTemp) }
@@ -225,21 +230,14 @@ Panel {
             var padR = 8, padT = 16, padB = 6   // padT leaves room for the top label above its line
 
             // value range
-            // Sliding axis window that follows the data: the top is the highest value
-            // in the history (rounded up to a step), the bottom the lowest (rounded
-            // down), at least 3 steps tall. At 90° the top is 90 and the bottom moves
-            // up with it; when lows are in the history they stay visible too. Steps
-            // are 10°, or 20° if the range would need more than 6 of them.
-            var dMin = n > 0 ? Math.min.apply(null, h) : 40
-            var dMax = n > 0 ? Math.max.apply(null, h) : 50
+            // Axis window focused on the CURRENT temperature: fixed 40° tall (4 steps of
+            // 10°), placed so the current value sits in the middle. Old peaks or lows
+            // outside the window are simply cut off instead of keeping the axis stretched
+            // until they age out of the history.
+            var cur = isNaN(root.cur) ? 45 : root.cur
             var step = 10
-            var lo = Math.max(0, Math.floor((dMin - 3) / step) * step)
-            var hi = Math.max(Math.ceil(dMax / step) * step, lo + 3 * step)
-            if ((hi - lo) / step > 6) {
-              step = 20
-              lo = Math.max(0, Math.floor((dMin - 3) / step) * step)
-              hi = Math.max(Math.ceil(dMax / step) * step, lo + 3 * step)
-            }
+            var lo = Math.max(0, Math.floor((cur - 20) / step) * step)
+            var hi = lo + 4 * step
             var span = hi - lo
             var steps = span / step
             var plotH = H - padT - padB
@@ -280,7 +278,7 @@ Panel {
             // keep the curve inside the plot area
             ctx.save()
             ctx.beginPath()
-            ctx.rect(0, 0, W, padT + plotH + 1)
+            ctx.rect(0, padT - 2, W, plotH + 3)
             ctx.clip()
 
             if (n < 2) return

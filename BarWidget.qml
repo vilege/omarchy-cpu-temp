@@ -15,6 +15,7 @@ BarWidget {
   property real minTemp: NaN
   property real maxTemp: NaN
   property real avgTemp: NaN
+  property real fanRpm: NaN    // fastest fan, NaN if no fan sensor exists
   property real peakTemp: NaN   // highest value since the shell started
 
   readonly property bool hasTemp: !isNaN(packageTemp)
@@ -57,16 +58,23 @@ BarWidget {
   // ---------- sensor reading ----------
   function parse(text) {
     var pkg = NaN
+    var fan = NaN
     var peak = -Infinity
     var lines = text.split("\n")
     for (var i = 0; i < lines.length; i++) {
       var p = lines[i].split("|")
       if (p.length !== 2) continue
+      if (p[0].trim() === "@fan") {
+        var rpm = parseInt(p[1])
+        if (!isNaN(rpm)) fan = isNaN(fan) ? rpm : Math.max(fan, rpm)
+        continue
+      }
       var v = parseInt(p[1]) / 1000
       if (isNaN(v)) continue
       peak = Math.max(peak, v)
       if (isNaN(pkg) && /^(Package|Tctl|Tdie|CPU)/i.test(p[0].trim())) pkg = v
     }
+    fanRpm = fan
     if (isNaN(pkg) && peak > -Infinity) pkg = peak
     if (isNaN(pkg)) {
       packageTemp = NaN
